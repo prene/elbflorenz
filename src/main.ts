@@ -112,9 +112,14 @@ function pause(on: boolean) {
   }
 }
 
-let muted = localStorage.getItem('elbflorenz.muted') === '1';
+// storage can be unavailable (sandboxed frames, private mode): settings are a convenience only
+const store = {
+  get(k: string): string | null { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* ignore */ } },
+};
+let muted = store.get('elbflorenz.muted') === '1';
 audio.setMuted(muted);
-const musicVol = +(localStorage.getItem('elbflorenz.music') ?? 0.55);
+const musicVol = +(store.get('elbflorenz.music') ?? 0.55);
 audio.setMusicVolume(musicVol);
 
 $('btn-start').addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') input.enableTouch(); });
@@ -125,14 +130,14 @@ const syncMute = () => { muteBtn.textContent = muted ? 'Ton: aus' : 'Ton: an'; }
 syncMute();
 muteBtn.addEventListener('click', () => {
   muted = !muted;
-  localStorage.setItem('elbflorenz.muted', muted ? '1' : '0');
+  store.set('elbflorenz.muted', muted ? '1' : '0');
   syncMute();
 });
 const musicSlider = $<HTMLInputElement>('music-vol');
 musicSlider.value = String(musicVol);
 musicSlider.addEventListener('input', () => {
   audio.setMusicVolume(+musicSlider.value);
-  localStorage.setItem('elbflorenz.music', musicSlider.value);
+  store.set('elbflorenz.music', musicSlider.value);
 });
 addEventListener('keydown', (e) => {
   if (mode === 'title' && (e.code === 'Enter' || e.code === 'Space')) start();
