@@ -1,0 +1,33 @@
+(node:387) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+fetching buildings ...
+  buildings: 17290 elements in 14.1s
+fetching parts ...
+  maps.mail.ru failed (HTTP 504: <html> <head><title>504 Gateway Time-out</title></head> <body> <center><h1>504 Gateway Time-out</h1></center> <hr><c); retry 1 in 4s
+  overpass-api.de failed (fetch failed); retry 2 in 8s
+  overpass.private.coffee failed (HTTP 200: <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/T); retry 3 in 12s
+  parts: 3434 elements in 44.7s
+fetching highways ...
+  maps.mail.ru failed (HTTP 504: <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/T); retry 1 in 4s
+  overpass-api.de failed (fetch failed); retry 2 in 8s
+  overpass.private.coffee failed (HTTP 200: <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/T); retry 3 in 12s
+  highways: 28833 elements in 76.7s
+fetching railways ...
+  railways: 2054 elements in 10.4s
+fetching water ...
+  water: 210 elements in 13.3s
+fetching areas ...
+  areas: 7322 elements in 10.8s
+fetching trees ...
+  maps.mail.ru failed (HTTP 504: <html> <head><title>504 Gateway Time-out</title></head> <body> <center><h1>504 Gateway Time-out</h1></center> <hr><c); retry 1 in 4s
+  overpass-api.de failed (fetch failed); retry 2 in 8s
+  overpass.private.coffee failed (HTTP 200: <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/T); retry 3 in 12s
+  maps.mail.ru failed (HTTP 504: <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/T); retry 4 in 16s
+  overpass-api.de failed (fetch failed); retry 5 in 20s
+  overpass.private.coffee failed (HTTP 200: <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/T); retry 6 in 24s
+  trees: 9530 elements in 133.4s
+fetching pois ...
+  pois: 5264 elements in 13.5s
+fetching districts ...
+  districts: 8 elements in 14.2s
+done
