@@ -48,6 +48,7 @@ helpers on `window.__dbg`.
 
 | Action | Keyboard / mouse | Gamepad |
 | --- | --- | --- |
+| Start the game | Enter, Space or click | A or Start |
 | Walk / drive | WASD or arrow keys | left stick or d-pad; RT gas, LT brake |
 | Shoot | Space, Ctrl or left mouse (mouse aims on foot) | A or RT (on foot) |
 | Handbrake | Space (in a car) | A |
@@ -56,7 +57,7 @@ helpers on `window.__dbg`.
 | Horn (siren in a police car) | H | B |
 | Radio station | R | X |
 | City map | M or Tab (drag / wheel to pan and zoom) | View / Back |
-| Pause | Esc or P | Start |
+| Pause / resume | Esc or P | Start |
 | Walk instead of run | Shift | |
 
 On touch screens the left thumb drives a floating stick (up = gas, down = brake/reverse); fire,

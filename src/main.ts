@@ -122,6 +122,11 @@ audio.setMuted(muted);
 const musicVol = +(store.get('elbflorenz.music') ?? 0.55);
 audio.setMusicVolume(musicVol);
 
+// Browsers only start audio inside a user gesture, and a gamepad press may not count:
+// if the game was started from a controller, the next key press or tap unlocks sound.
+const retryAudio = () => { if (mode !== 'loading' && mode !== 'title' && !audio.ready) void audio.unlock(); };
+addEventListener('pointerdown', retryAudio, true);
+addEventListener('keydown', retryAudio, true);
 $('btn-start').addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') input.enableTouch(); });
 $('btn-start').addEventListener('click', start);
 $('btn-resume').addEventListener('click', () => pause(false));
@@ -177,6 +182,8 @@ function frame(now: number) {
   if (!overview.done) overview.work(mode === 'play' ? 4 : 14);
 
   if (mode === 'title') {
+    // gamepad A or Start begins the game (keyboard and mouse are handled by DOM events)
+    if (input.consume('pause') || input.consume('fire')) { start(); return; }
     // slow fly-over behind the title screen
     const t = now / 1000;
     const [fx, fy] = world.fromLatLon(51.0531, 13.7408);
@@ -187,6 +194,8 @@ function frame(now: number) {
     return;
   }
   if (mode === 'pause') {
+    // gamepad Start resumes (Esc/P are handled by the keydown listener)
+    if (input.consume('pause')) { pause(false); return; }
     scene.draw(ctx, game);
     hud.draw(ctx, game, 0);
     return;
