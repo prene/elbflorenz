@@ -50,6 +50,9 @@ export class SceneRenderer {
     }
   }
 
+  /** Off on the title screen: no mission rings, badges or arrows. */
+  showMarkers = true;
+
   draw(ctx: Ctx, g: Game) {
     const cam = g.cam;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -59,7 +62,7 @@ export class SceneRenderer {
     this.ground.draw(ctx, cam, 3);
     t1 = performance.now(); ema('ground', t1 - t0); t0 = t1;
     g.fx.drawGround(ctx, cam);
-    this.drawMarkers(ctx, g);
+    if (this.showMarkers) this.drawMarkers(ctx, g);
     this.drawPickups(ctx, g);
 
     // actors: corpses, cars (wrecks first), people
@@ -78,7 +81,7 @@ export class SceneRenderer {
     t1 = performance.now(); ema('buildings', t1 - t0); t0 = t1;
     g.fx.draw(ctx, cam, true);
     this.buildings.drawLabels(ctx, cam);
-    this.drawTargets(ctx, g);
+    if (this.showMarkers) this.drawTargets(ctx, g);
     t1 = performance.now(); ema('fx', t1 - t0);
   }
 

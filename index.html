@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#16171b">
 <title>Elbflorenz</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%2316171b%27/%3E%3Cpath d=%27M6 22h20M8 22c2-6 4-9 8-9s6 3 8 9%27 stroke=%27%23ffd23f%27 stroke-width=%272.5%27 fill=%27none%27/%3E%3Ccircle cx=%2716%27 cy=%2710%27 r=%272.5%27 fill=%27%23ffd23f%27/%3E%3C/svg%3E">
 <style>
   :root { --ink: #f4ead2; --gold: #ffd76a; --muted: #c9bfa6; --bg: #16171b; }
   * { box-sizing: border-box; }
@@ -37,6 +38,18 @@
   .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; }
   input[type=range] { accent-color: var(--gold); width: 180px; }
   @media (max-width: 640px) { .keys { grid-template-columns: 1fr; } }
+  .touch-hint { display: none; }
+  @media (max-height: 520px) {
+    #title { gap: 10px; padding-top: 14px; }
+    .logo { font-size: clamp(40px, 9vw, 64px); }
+    .tag { font-size: 14px; }
+    .story { font-size: 14px; }
+    button { font-size: 18px; padding: 9px 28px; }
+  }
+  @media (pointer: coarse) {
+    #title .panel { display: none; }
+    .touch-hint { display: block; }
+  }
   /* touch controls */
   #touch { position: fixed; inset: 0; pointer-events: none; }
   #touch .stick { position: absolute; width: 132px; height: 132px; margin: -66px 0 0 -66px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.35);
@@ -45,11 +58,11 @@
   #touch .tbtn { position: absolute; pointer-events: auto; font-size: 14px; padding: 0; width: 76px; height: 76px; border-radius: 50%; letter-spacing: 0.02em;
     background: rgba(30,31,36,0.6); color: var(--ink); box-shadow: none; border: 2px solid rgba(255,255,255,0.3); text-transform: none; }
   #touch .tbtn.on { background: rgba(255,215,106,0.6); color: #1b1b1b; }
-  #touch .b-fire { right: 24px; bottom: 30px; width: 96px; height: 96px; }
-  #touch .b-enter { right: 134px; bottom: 26px; }
-  #touch .b-weapon { right: 30px; bottom: 140px; }
-  #touch .b-horn { right: 124px; bottom: 116px; width: 60px; height: 60px; font-size: 12px; }
-  #touch .b-map { right: 24px; top: 108px; width: 56px; height: 56px; font-size: 12px; }
+  #touch .b-fire { right: 20px; bottom: 20px; width: 96px; height: 96px; }
+  #touch .b-enter { right: 128px; bottom: 16px; }
+  #touch .b-weapon { right: 136px; bottom: 102px; width: 60px; height: 60px; font-size: 12px; }
+  #touch .b-horn { right: 38px; bottom: 122px; width: 60px; height: 60px; font-size: 12px; }
+  #touch .b-map { left: 50%; top: 10px; width: 64px; height: 44px; margin-left: 30px; border-radius: 22px; font-size: 12px; }
   #touch .b-pause { left: 50%; top: 10px; width: 44px; height: 44px; margin-left: -22px; font-size: 14px; }
 </style>
 </head>
@@ -71,6 +84,7 @@
     <b style="color:#e8b04a">der Kurfürst</b> in der Altstadt, <b style="color:#e8708f">Mandy</b> in der Neustadt und
     <b style="color:#6fc2a8">Onkel Lutz</b> in Johannstadt.</div>
   <button id="btn-start">Spiel starten</button>
+  <div class="small touch-hint">Linker Daumen: laufen und lenken (nach oben ziehen = Gas, nach unten = Bremse/Rückwärts). Rechts: Feuer bzw. Handbremse, Ein/Aus, Waffe, Hupe. Oben: Karte und Pause.</div>
   <div class="panel">
     <div class="keys">
       <div><span>Laufen / Fahren</span><b>WASD · Pfeiltasten</b></div>

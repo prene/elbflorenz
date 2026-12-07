@@ -149,10 +149,12 @@ export function explode(game: Game, x: number, y: number, r: number, dmg: number
     if (f > 0.4) p.burning = Math.max(p.burning, 3);
   }
   for (const v of game.vehicles) {
-    const dd = Math.hypot(v.x - x, v.y - y);
+    const dc = Math.hypot(v.x - x, v.y - y);
+    // distance to the hull (roughly), not the centre: a direct hit on a long truck counts in full
+    const dd = Math.max(0, dc - v.model.W / 2);
     if (dd > r * 1.8 || v.wreck) continue;
     const f = 1 - dd / (r * 1.8);
-    const nx = (v.x - x) / (dd || 1), ny = (v.y - y) / (dd || 1);
+    const nx = (v.x - x) / (dc || 1), ny = (v.y - y) / (dc || 1);
     const imp = (9000 * f) / v.model.mass;
     v.vx += nx * imp;
     v.vy += ny * imp;

@@ -15,6 +15,9 @@ export class Hud {
 
   constructor(private overview: Overview) {}
 
+  /** Touch controls are showing: keep the HUD out of the thumbs' way. */
+  touch = false;
+
   draw(ctx: Ctx, g: Game, dt: number) {
     const cam = g.cam;
     const d = cam.dpr;
@@ -66,23 +69,32 @@ export class Hud {
     text(ctx, wp.name + ammo, hx, hy + 40 * d, 20 * d, '#f4ead2', 'left', 700);
 
     // ---- vehicle and speed
+    // With touch controls the thumbs cover the bottom corners, so the speedometer
+    // moves under the wanted beacons and the minimap under the weapon.
     const v = pl.vehicle;
     if (v) {
       const kmh = Math.round(Math.abs(v.fwdSpeed) * 3.6);
-      text(ctx, `${kmh}`, W - pad - 48 * d, H - pad - 26 * d, 40 * d, '#f4ead2', 'right', 800);
-      text(ctx, 'km/h', W - pad, H - pad - 26 * d, 16 * d, '#c9bfa6', 'right', 600);
-      text(ctx, v.model.name, W - pad, H - pad - 2 * d, 15 * d, '#e8d9a8', 'right', 600);
+      const by = this.touch ? pad + 140 * d : H - pad;
+      text(ctx, `${kmh}`, W - pad - 48 * d, by - 26 * d, 40 * d, '#f4ead2', 'right', 800);
+      text(ctx, 'km/h', W - pad, by - 26 * d, 16 * d, '#c9bfa6', 'right', 600);
+      text(ctx, v.model.name, W - pad, by - 2 * d, 15 * d, '#e8d9a8', 'right', 600);
       const hp = clamp(v.health / v.model.health, 0, 1);
-      bar(ctx, W - pad - 120 * d, H - pad - 64 * d, 120 * d, 5 * d, hp, hp < 0.3 ? '#ff6a3a' : '#9bd17a');
-      if (g.audio.radioStation != null) text(ctx, `♪ ${g.audio.stations[g.audio.radioStation]}`, W - pad, H - pad - 78 * d, 13 * d, '#d9c8ff', 'right', 600);
+      bar(ctx, W - pad - 120 * d, this.touch ? pad + 72 * d : by - 64 * d, 120 * d, 4 * d, hp, hp < 0.3 ? '#ff6a3a' : '#9bd17a');
+      if (g.audio.radioStation != null) {
+        const radio = `♪ ${g.audio.stations[g.audio.radioStation]}`;
+        if (this.touch) text(ctx, radio, hx, hy + 62 * d, 13 * d, '#d9c8ff', 'left', 600);
+        else text(ctx, radio, W - pad, by - 78 * d, 13 * d, '#d9c8ff', 'right', 600);
+      }
     }
 
     // ---- minimap with district / street
     const mr = Math.round(clamp(Math.min(W, H) * 0.13, 62 * d, 105 * d));
-    const mx = pad + mr, my = H - pad - mr - 24 * d;
+    const mx = pad + mr;
+    const my = this.touch ? hy + (v && g.audio.radioStation != null ? 76 : 58) * d + mr : H - pad - mr - 24 * d;
     this.minimap(ctx, g, mx, my, mr);
-    text(ctx, g.district, mx - mr, H - pad - 4 * d, 17 * d, '#f4ead2', 'left', 700);
-    if (g.street) text(ctx, g.street, mx - mr, H - pad - 4 * d - 18 * d, 13 * d, '#c9bfa6', 'left', 500);
+    const ty = this.touch ? my + mr + 40 * d : H - pad - 4 * d;
+    text(ctx, g.district, mx - mr, ty, 17 * d, '#f4ead2', 'left', 700);
+    if (g.street) text(ctx, g.street, mx - mr, ty - 18 * d, 13 * d, '#c9bfa6', 'left', 500);
 
     // ---- mission timer
     const ms = g.missions;

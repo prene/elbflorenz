@@ -59,7 +59,7 @@ export class Input {
       if (e.pointerType === 'touch') return this.touchStart(e);
       this.mouse.x = e.clientX; this.mouse.y = e.clientY;
       this.mouse.moved = performance.now();
-      if (e.button === 0) this.mouse.down = true;
+      if (e.button === 0) { this.mouse.down = true; this.pressedSet.add('fire'); }
       if (e.button === 2) this.pressedSet.add('enter');
     });
     addEventListener('pointermove', (e) => {
@@ -88,7 +88,8 @@ export class Input {
   held(a: Action): boolean {
     for (const k of KEYS[a]) if (this.keys.has(k)) return true;
     if (this.padHeld.has(a)) return true;
-    if (a === 'fire' && this.mouse.down) return true;
+    // a click (or key tap) shorter than one frame still fires once
+    if (a === 'fire' && (this.mouse.down || this.pressedSet.has('fire'))) return true;
     for (const b of this.touchBtns) if (b.held && (b.action === a || (b.action === 'fire' && a === 'handbrake'))) return true;
     return false;
   }
@@ -188,7 +189,7 @@ export class Input {
   }
 
   // ------------------------------------------------------------------ touch
-  private enableTouch() {
+  enableTouch() {
     if (this.touchMode) return;
     this.touchMode = true;
     const o = this.overlay;

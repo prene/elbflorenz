@@ -99,6 +99,21 @@ export function followRoute(game: Game, v: Vehicle, d: DriverState, dt: number, 
   const ds = (v.x - tmp.x) * tmp.tx + (v.y - tmp.y) * tmp.ty;
   d.s += clamp(ds, -1, 8);
   if (d.s < 0) d.s = 0;
+  // watchdog: moving but not getting anywhere along the route (orbiting a junction,
+  // pushed off the road) -> re-plan from where we are
+  d.progT = (d.progT ?? 0) + dt;
+  d.progS = (d.progS ?? 0) + clamp(ds, -1, 8);
+  if (d.progT > 3) {
+    const lost = d.progS < 3 && v.speed > 1.2;
+    d.progT = 0;
+    d.progS = 0;
+    if (lost) {
+      if (d.goal) planRoute(game, v, d, d.goal.x, d.goal.y, d.mode === 'pursue');
+      else reattach(game, v, d);
+      if (!d.route.length) return false;
+      st = d.route[0];
+    }
+  }
   while (d.s > st.edge.len) {
     if (d.route.length < 2) {
       if (d.mode === 'goto' || d.mode === 'pursue') { d.route.length = 0; return false; }
@@ -174,7 +189,8 @@ export function followRoute(game: Game, v: Vehicle, d: DriverState, dt: number, 
     ty += tmp.tx * -3.2;
     target = Math.min(target, 5);
   }
-  steerTowards(v, tx, ty, target, dt);
+  // hairpins (e.g. U-turn links between one-way carriageways) need a reverse manoeuvre
+  steerTowards(v, tx, ty, target, dt, true);
   return true;
 }
 

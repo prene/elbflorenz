@@ -9,6 +9,8 @@ import { Vehicle, Ped } from './entities';
 import { MODELS } from './models';
 import type { PedKind, WeaponId } from './models';
 import { EF, RT } from '../map/world';
+import type { Edge } from '../map/world';
+import { findRoute, nearestCarNode } from '../map/graph';
 import { newDriver, planRoute } from './traffic';
 import { newPedAI, attachToWalkway } from './peds';
 import { giveWeapon } from './weapons';
@@ -239,16 +241,38 @@ export class Missions {
   }
 
   /** Spawn a persistent vehicle on the nearest road; parked at the kerb or in a lane. */
-  car(modelId: keyof typeof MODELS, at: Pt, opts: { color?: string; parked?: boolean; driver?: PedKind } = {}): Vehicle {
+  car(modelId: keyof typeof MODELS, at: Pt, opts: { color?: string; parked?: boolean; driver?: PedKind; goal?: Pt } = {}): Vehicle {
     const g = this.game;
     const w = g.world;
-    const hit = w.nearestEdge(at.x, at.y, 150, EF.CAR, (e) => e.type >= RT.TRUNK && e.type <= RT.LIVING && !(e.flags & (EF.BRIDGE | EF.TUNNEL)));
+    const ok = (e: Edge) => e.type >= RT.TRUNK && e.type <= RT.LIVING && !(e.flags & (EF.BRIDGE | EF.TUNNEL));
+    let hit = w.nearestEdge(at.x, at.y, 150, EF.CAR, ok);
+    let dir: 1 | -1 = 1;
+    if (hit && opts.goal) {
+      // a driven car starts on the carriageway and in the direction that leads to its goal
+      const goal = nearestCarNode(w, opts.goal.x, opts.goal.y);
+      const tried = new Set<Edge>();
+      let best = Infinity;
+      let cand: typeof hit | null = hit;
+      const first = hit;
+      for (let k = 0; k < 10 && cand; k++) {
+        tried.add(cand.edge);
+        for (const dd of [1, -1] as const) {
+          if (cand.edge.oneway && dd < 0) continue;
+          const r = findRoute(w, dd > 0 ? cand.edge.b : cand.edge.a, goal, EF.CAR, 40000);
+          if (!r) continue;
+          const len = r.reduce((a, st) => a + st.edge.len, 0) + (dd > 0 ? cand.edge.len - cand.s : cand.s) + Math.sqrt(cand.d2) * 3;
+          if (len < best) { best = len; hit = cand; dir = dd; }
+        }
+        cand = w.nearestEdge(at.x, at.y, Math.sqrt(first.d2) + 30, EF.CAR, (e) => ok(e) && !tried.has(e));
+      }
+    }
     let x = at.x, y = at.y, h = 0;
     if (hit) {
-      const off = opts.parked ? Math.max(0.6, hit.edge.width / 2 - 1.1) : w.laneOffset(hit.edge, 1, 0);
-      x = hit.x - hit.ty * off;
-      y = hit.y + hit.tx * off;
-      h = Math.atan2(hit.ty, hit.tx);
+      const off = opts.parked ? Math.max(0.6, hit.edge.width / 2 - 1.1) : w.laneOffset(hit.edge, dir, 0);
+      const tx = hit.tx * dir, ty = hit.ty * dir;
+      x = hit.x - ty * off;
+      y = hit.y + tx * off;
+      h = Math.atan2(ty, tx);
     }
     // clear the spot
     for (const u of [...g.vehicles]) if (!u.persistent && u.driver !== g.player && Math.hypot(u.x - x, u.y - y) < 7) g.removeVehicle(u);
@@ -261,7 +285,7 @@ export class Missions {
       d.persistent = true;
       g.peds.push(d);
       g.enterVehicle(d, v, true);
-      if (hit) v.ai = newDriver(hit.edge, 1, hit.s);
+      if (hit) v.ai = newDriver(hit.edge, dir, dir > 0 ? hit.s : hit.edge.len - hit.s);
       this.spawned.push(d);
     }
     this.spawned.push(v);
@@ -580,11 +604,11 @@ const LUTZ: MissionDef[] = [
       const g = m.game;
       m.talk('Der große Coup: Ein Geldtransporter fährt gleich von der Uniklinik Richtung Blaues Wunder.', 8);
       m.talk('Wenn er über die Brücke ist, ist er weg. Knack ihn vorher — mit allem, was du hast.', 8);
-      giveWeapon(g.player, 'rocket', 4);
+      giveWeapon(g.player, 'rocket', 6);
       giveWeapon(g.player, 'smg', 120);
       g.player.weapon = 'smg';
-      const truck = m.car('geldtransporter', m.pt(51.05525, 13.77845), { driver: 'guard' });
       const bridge = m.pt(51.05455, 13.81135);
+      const truck = m.car('geldtransporter', m.pt(51.05525, 13.77845), { driver: 'guard', goal: bridge });
       m.driveTo(truck, bridge, 0.9);
       m.watchVehicle = truck;
       m.setTarget(truck);

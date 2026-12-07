@@ -90,6 +90,7 @@ function start() {
   if (mode !== 'title') return;
   $('title').classList.add('hidden');
   input.reset();
+  if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) input.enableTouch();
   void audio.unlock();
   mode = 'play';
   game.say('Willkommen in Dresden. Drei Leute in der Stadt haben Arbeit für dich.', '#f4ead2', 7);
@@ -116,6 +117,7 @@ audio.setMuted(muted);
 const musicVol = +(localStorage.getItem('elbflorenz.music') ?? 0.55);
 audio.setMusicVolume(musicVol);
 
+$('btn-start').addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') input.enableTouch(); });
 $('btn-start').addEventListener('click', start);
 $('btn-resume').addEventListener('click', () => pause(false));
 const muteBtn = $<HTMLButtonElement>('btn-mute');
@@ -172,9 +174,11 @@ function frame(now: number) {
   if (mode === 'title') {
     // slow fly-over behind the title screen
     const t = now / 1000;
-    const [fx, fy] = world.fromLatLon(51.0525, 13.7395);
-    cam.update(dt, fx + Math.cos(t * 0.05) * 160, fy + Math.sin(t * 0.05) * 90, 0, 0, cam.baseSpan() * 1.35);
+    const [fx, fy] = world.fromLatLon(51.0531, 13.7408);
+    cam.update(dt, fx + Math.cos(t * 0.05) * 160, fy + Math.sin(t * 0.05) * 90, 0, 0, cam.baseSpan() * 2.2);
+    scene.showMarkers = false;
     scene.draw(ctx, game);
+    scene.showMarkers = true;
     return;
   }
   if (mode === 'pause') {
@@ -209,6 +213,7 @@ function frame(now: number) {
     game.aim.active = true;
   } else game.aim.active = false;
   input.setTouchContext(!!game.player.vehicle);
+  hud.touch = input.touchMode;
 
   acc += dt;
   let n = 0;

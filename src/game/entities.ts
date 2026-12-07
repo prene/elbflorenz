@@ -20,6 +20,9 @@ export interface DriverState {
   goal?: { x: number; y: number };
   goalNode?: number;
   aggressive: boolean;
+  /** watchdog: progress along the route in the current window */
+  progT?: number;
+  progS?: number;
 }
 
 export class Vehicle {
