@@ -7,6 +7,8 @@
 import { clamp, lerp } from '../util';
 
 export class Camera {
+  /** Widest view in metres (rendering and spawning are budgeted for this). */
+  static readonly MAX_SPAN = 360;
   x = 0;
   y = 0;
   zoom = 10; // device pixels per metre at ground level
@@ -14,7 +16,12 @@ export class Camera {
   W = 1;
   H = 1;
   dpr = 1;
-  span = 100; // metres visible across sqrt(W*H)
+  span = 100; // automatic span: metres across sqrt(W*H) before the player's zoom
+  /** Player zoom factor (>1 shows more); the camera eases towards it. */
+  userZoom = 1;
+  private zoomCur = 1;
+  /** Metres actually visible across sqrt(W*H): span x player zoom, capped. */
+  viewSpan = 100;
   /** tan of half the field of view; smaller = flatter perspective */
   tanHalf = 0.32;
   private shakeAmp = 0;
@@ -44,19 +51,22 @@ export class Camera {
     this.x = x;
     this.y = y;
     this.span = span;
+    this.zoomCur = this.userZoom;
     this.recompute();
   }
 
   update(dt: number, tx: number, ty: number, vx: number, vy: number, targetSpan: number) {
     // look ahead in the direction of travel
     const lead = 0.55;
-    const lx = clamp(vx * lead, -this.span * 0.28, this.span * 0.28);
-    const ly = clamp(vy * lead, -this.span * 0.28, this.span * 0.28);
+    const lx = clamp(vx * lead, -this.viewSpan * 0.28, this.viewSpan * 0.28);
+    const ly = clamp(vy * lead, -this.viewSpan * 0.28, this.viewSpan * 0.28);
     const k = 1 - Math.exp(-dt * 4.5);
     this.x = lerp(this.x, tx + lx, k);
     this.y = lerp(this.y, ty + ly, k);
     const kz = 1 - Math.exp(-dt * (targetSpan > this.span ? 0.9 : 0.6));
     this.span = lerp(this.span, targetSpan, kz);
+    // the player's zoom responds quickly; the speed-based span eases slowly
+    this.zoomCur = lerp(this.zoomCur, this.userZoom, 1 - Math.exp(-dt * 7));
     if (this.shakeAmp > 0.01) {
       this.shakeX = (Math.random() * 2 - 1) * this.shakeAmp * this.dpr;
       this.shakeY = (Math.random() * 2 - 1) * this.shakeAmp * this.dpr;
@@ -72,8 +82,9 @@ export class Camera {
   }
 
   recompute() {
-    this.zoom = Math.sqrt(this.W * this.H) / this.span;
-    this.Hc = this.span / 2 / this.tanHalf;
+    this.viewSpan = Math.min(this.span * this.zoomCur, Math.max(this.span, Camera.MAX_SPAN));
+    this.zoom = Math.sqrt(this.W * this.H) / this.viewSpan;
+    this.Hc = this.viewSpan / 2 / this.tanHalf;
     const hw = this.W / 2 / this.zoom, hh = this.H / 2 / this.zoom;
     this.x0 = this.x - hw;
     this.x1 = this.x + hw;
@@ -109,6 +120,13 @@ export class Camera {
   }
   toWorldY(sy: number): number {
     return this.y + (sy - this.H / 2) / this.zoom;
+  }
+
+  /** Distance from (x,y) to the farthest corner of the view. */
+  reach(x: number, y: number): number {
+    const dx = Math.max(Math.abs(this.x0 - x), Math.abs(this.x1 - x));
+    const dy = Math.max(Math.abs(this.y0 - y), Math.abs(this.y1 - y));
+    return Math.hypot(dx, dy);
   }
 
   visible(x: number, y: number, margin: number): boolean {

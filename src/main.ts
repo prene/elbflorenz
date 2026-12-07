@@ -118,6 +118,29 @@ const store = {
   set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* ignore */ } },
 };
 let muted = store.get('elbflorenz.muted') === '1';
+
+// ------------------------------------------------------------------ camera zoom (player's choice, remembered)
+const ZOOM_MIN = 0.75, ZOOM_MAX = 3, ZOOM_STEP = 1.18;
+const ZOOM_PRESETS = [1, 1.7, 2.6]; // touch button cycles these
+let zoomPref = clamp(+(store.get('elbflorenz.zoom') ?? 1) || 1, ZOOM_MIN, ZOOM_MAX);
+let zoomSave = 0;
+function setZoom(z: number) {
+  zoomPref = clamp(z, ZOOM_MIN, ZOOM_MAX);
+  clearTimeout(zoomSave);
+  zoomSave = window.setTimeout(() => store.set('elbflorenz.zoom', zoomPref.toFixed(3)), 400);
+}
+function updateZoom(dt: number) {
+  if (input.zoomSteps) setZoom(zoomPref * ZOOM_STEP ** input.zoomSteps);
+  const axis = input.zoomAxis();
+  if (axis) setZoom(zoomPref * Math.exp(axis * dt * 1.6));
+  if (input.zoomCycle) {
+    const next = ZOOM_PRESETS.find((p) => p > zoomPref + 0.05);
+    setZoom(next ?? ZOOM_PRESETS[0]);
+  }
+  input.zoomSteps = 0;
+  input.zoomCycle = false;
+  cam.userZoom = zoomPref;
+}
 audio.setMuted(muted);
 const musicVol = +(store.get('elbflorenz.music') ?? 0.55);
 audio.setMusicVolume(musicVol);
@@ -181,7 +204,9 @@ function frame(now: number) {
   input.pollGamepad();
   if (!overview.done) overview.work(mode === 'play' ? 4 : 14);
 
+  if (mode !== 'play') { input.zoomSteps = 0; input.zoomCycle = false; } // +/- and wheel belong to the map there
   if (mode === 'title') {
+    cam.userZoom = 1;
     // gamepad A or Start begins the game (keyboard and mouse are handled by DOM events)
     if (input.consume('pause') || input.consume('fire')) { start(); return; }
     // slow fly-over behind the title screen
@@ -220,6 +245,7 @@ function frame(now: number) {
     mapView.x = p.x; mapView.y = p.y; mapView.z = clamp(Math.min(cam.W, cam.H) / cam.dpr / 2600, 0.15, 1);
     return;
   }
+  updateZoom(dt);
   // mouse aim on foot
   if (input.mouseAim && !game.player.vehicle) {
     game.aim.x = cam.toWorldX(input.mouse.x * cam.dpr);

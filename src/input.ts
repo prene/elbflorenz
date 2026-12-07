@@ -36,9 +36,13 @@ export class Input {
   private keys = new Set<string>();
   private pressedSet = new Set<Action>();
   private padHeld = new Set<Action>();
-  private padAxes = { lx: 0, ly: 0, rt: 0, lt: 0 };
+  private padAxes = { lx: 0, ly: 0, rt: 0, lt: 0, ry: 0 };
   /** Pointer in CSS pixels. */
   mouse = { x: 0, y: 0, down: false, moved: -1e9 };
+  /** Zoom notches since last read: + zooms out, - zooms in (wheel, +/- keys). */
+  zoomSteps = 0;
+  /** The touch Zoom button was tapped (cycles preset zoom levels). */
+  zoomCycle = false;
   touchMode = false;
   private stick = { id: -1, cx: 0, cy: 0, x: 0, y: 0 };
   private stickEl: HTMLElement | null = null;
@@ -50,6 +54,8 @@ export class Input {
     addEventListener('keydown', (e) => {
       if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
       if (!e.repeat) this.keyAction(e.code, true);
+      if (e.code === 'Equal' || e.code === 'NumpadAdd' || e.code === 'BracketRight') this.zoomSteps--;
+      if (e.code === 'Minus' || e.code === 'NumpadSubtract' || e.code === 'Slash') this.zoomSteps++;
       this.keys.add(e.code);
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -72,7 +78,8 @@ export class Input {
       if (e.button === 0) this.mouse.down = false;
     });
     addEventListener('pointercancel', (e) => { if (e.pointerType === 'touch') this.touchEnd(e); });
-    canvas.addEventListener('wheel', (e) => { this.pressedSet.add(e.deltaY > 0 ? 'weaponNext' : 'weaponPrev'); }, { passive: true });
+    // mouse wheel zooms the camera (weapons stay on Q / E)
+    canvas.addEventListener('wheel', (e) => { this.zoomSteps += e.deltaY > 0 ? 1 : -1; }, { passive: true });
   }
 
   private keyAction(code: string, _down: boolean) {
@@ -141,6 +148,11 @@ export class Input {
     return y;
   }
 
+  /** Right stick, vertical: >0 (pulled down) zooms out, <0 zooms in. */
+  zoomAxis(): number {
+    return this.padAxes.ry;
+  }
+
   /** Called by the simulation after each fixed step. */
   endFrame() {
     this.pressedSet.delete('enter');
@@ -170,12 +182,13 @@ export class Input {
     const gp = [...pads].find((p) => p && p.connected);
     const prev = new Set(this.padHeld);
     this.padHeld.clear();
-    if (!gp) { this.padAxes.lx = this.padAxes.ly = this.padAxes.rt = this.padAxes.lt = 0; return; }
+    if (!gp) { this.padAxes.lx = this.padAxes.ly = this.padAxes.rt = this.padAxes.lt = this.padAxes.ry = 0; return; }
     const dz = (v: number) => (Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82);
     this.padAxes.lx = dz(gp.axes[0] ?? 0);
     this.padAxes.ly = dz(gp.axes[1] ?? 0);
     this.padAxes.rt = gp.buttons[7]?.value ?? 0;
     this.padAxes.lt = gp.buttons[6]?.value ?? 0;
+    this.padAxes.ry = dz(gp.axes[3] ?? 0);
     for (const a in PAD) {
       const act = a as Action;
       if (act === 'fire' && (gp.buttons[7]?.value ?? 0) > 0 && !(gp.buttons[0]?.pressed)) continue; // RT is throttle in cars
@@ -221,6 +234,16 @@ export class Input {
       o.appendChild(el);
       this.touchBtns.push(b);
     }
+    // camera zoom: cycles through near / normal / far
+    const z = document.createElement('button');
+    z.className = 'tbtn b-zoom';
+    z.textContent = 'Zoom';
+    z.addEventListener('pointerdown', (e) => { e.preventDefault(); this.zoomCycle = true; z.classList.add('on'); });
+    const zu = () => z.classList.remove('on');
+    z.addEventListener('pointerup', zu);
+    z.addEventListener('pointercancel', zu);
+    z.addEventListener('pointerleave', zu);
+    o.appendChild(z);
   }
 
   /** Label the fire button by context (Feuer on foot, Handbremse in a car). */

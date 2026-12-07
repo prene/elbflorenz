@@ -85,10 +85,10 @@ export class GroundRenderer {
   private treeStamp: Stamper;
   private bStamp: Stamper;
 
-  constructor(private world: World, res: number) {
+  constructor(private world: World, res: number, budgetBytes = 180e6) {
     this.res = res;
     const bytes = (this.size * res) ** 2 * 4;
-    this.maxChunks = Math.max(24, Math.min(140, Math.floor(180e6 / bytes)));
+    this.maxChunks = Math.max(24, Math.min(160, Math.floor(budgetBytes / bytes)));
     this.treeStamp = new Stamper(world.trees.length / 3);
     this.bStamp = new Stamper(world.buildings.length);
     this.makePatterns();
@@ -191,8 +191,17 @@ export class GroundRenderer {
     this.cache.clear();
   }
 
-  /** Blit all chunks covering the view. */
-  draw(ctx: Ctx, cam: Camera, maxNewChunks = 3) {
+  /** A cached chunk, without rendering one. */
+  peek(key: number): HTMLCanvasElement | null {
+    const ch = this.cache.get(key);
+    return ch ? ch.canvas : null;
+  }
+
+  /**
+   * Blit all chunks covering the view. A chunk not rendered yet is taken from
+   * another detail level's cache if one has it, so zooming never shows holes.
+   */
+  draw(ctx: Ctx, cam: Camera, maxNewChunks = 3, fallbacks: GroundRenderer[] = []) {
     this.frame++;
     const S = this.size;
     const cx0 = Math.floor(cam.x0 / S), cx1 = Math.floor(cam.x1 / S);
@@ -218,8 +227,13 @@ export class GroundRenderer {
         ch.used = this.frame;
         ctx.drawImage(ch.canvas, sx0, sy0, sx1 - sx0 + 1, sy1 - sy0 + 1);
       } else {
-        ctx.fillStyle = GROUND;
-        ctx.fillRect(sx0, sy0, sx1 - sx0 + 1, sy1 - sy0 + 1);
+        let alt: HTMLCanvasElement | null = null;
+        for (const f of fallbacks) if ((alt = f.peek(key))) break;
+        if (alt) ctx.drawImage(alt, sx0, sy0, sx1 - sx0 + 1, sy1 - sy0 + 1);
+        else {
+          ctx.fillStyle = GROUND;
+          ctx.fillRect(sx0, sy0, sx1 - sx0 + 1, sy1 - sy0 + 1);
+        }
       }
     }
     // prefetch a ring around the view when idle

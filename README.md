@@ -53,7 +53,8 @@ helpers on `window.__dbg`.
 | Shoot | Space, Ctrl or left mouse (mouse aims on foot) | A or RT (on foot) |
 | Handbrake | Space (in a car) | A |
 | Enter / leave vehicle | F, Enter or right mouse | Y |
-| Change weapon | Q / E or mouse wheel | LB / RB |
+| Change weapon | Q / E | LB / RB |
+| Zoom in / out | mouse wheel or + / − | right stick up / down |
 | Horn (siren in a police car) | H | B |
 | Radio station | R | X |
 | City map | M or Tab (drag / wheel to pan and zoom) | View / Back |
@@ -61,7 +62,8 @@ helpers on `window.__dbg`.
 | Walk instead of run | Shift | |
 
 On touch screens the left thumb drives a floating stick (up = gas, down = brake/reverse); fire,
-handbrake, enter/exit, weapon and horn sit under the right thumb.
+handbrake, enter/exit, weapon and horn sit under the right thumb; the Zoom button at the top cycles
+through near, normal and far views.
 
 Purple "L" markers are respray shops: 500 € clears your wanted level.
 

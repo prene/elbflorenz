@@ -173,10 +173,12 @@ export class Game {
       else if (!v.driver) parked++;
     }
     for (const p of this.peds) if (!p.dead && !p.vehicle && !p.persistent && p.kind === 'civ') peds++;
-    const spanFactor = clamp(this.cam.span / 110, 0.8, 1.6);
+    // populate a ring just outside the visible area, so a wide zoom isn't empty at the edges
+    const spanFactor = clamp(this.cam.viewSpan / 110, 0.8, 2.4);
+    const reach = this.cam.reach(px, py);
 
     if (traffic < 30 * Math.sqrt(spanFactor)) {
-      const a = rand(0, Math.PI * 2), r = rand(80, 210) * Math.sqrt(spanFactor);
+      const a = rand(0, Math.PI * 2), r = rand(Math.max(80, reach * 0.5), Math.max(210, reach + 80));
       const x = px + Math.cos(a) * r, y = py + Math.sin(a) * r;
       if (w.inBounds(x, y, 10) && !this.cam.visible(x, y, 12)) {
         const hit = w.nearestEdge(x, y, 30, EF.AI);
@@ -187,8 +189,8 @@ export class Game {
         }
       }
     }
-    if (parked < 24) {
-      const a = rand(0, Math.PI * 2), r = rand(50, 170);
+    if (parked < 24 * Math.sqrt(spanFactor)) {
+      const a = rand(0, Math.PI * 2), r = rand(Math.max(50, reach * 0.5), Math.max(170, reach + 60));
       const x = px + Math.cos(a) * r, y = py + Math.sin(a) * r;
       if (w.inBounds(x, y, 10) && !this.cam.visible(x, y, 8)) {
         const hit = w.nearestEdge(x, y, 25, EF.CAR, (e) => e.type >= RT.TERTIARY && e.type <= RT.SERVICE && e.len > 12 && !(e.flags & EF.BRIDGE));
@@ -206,7 +208,7 @@ export class Game {
       }
     }
     if (peds < 55 * spanFactor) {
-      const a = rand(0, Math.PI * 2), r = rand(35, 120) * spanFactor;
+      const a = rand(0, Math.PI * 2), r = rand(Math.max(35, reach * 0.5), Math.max(120, reach + 30));
       const x = px + Math.cos(a) * r, y = py + Math.sin(a) * r;
       if (w.inBounds(x, y, 10) && !this.cam.visible(x, y, 3)) {
         const hit = w.nearestEdge(x, y, 25, EF.WALK, (e) => (e.flags & EF.SIDEWALK) !== 0 || e.type === RT.PEDESTRIAN || e.type === RT.FOOTWAY || e.type === RT.LIVING || e.type === RT.PATH);
@@ -224,17 +226,19 @@ export class Game {
 
   private despawnFar() {
     const { x: px, y: py } = this.playerPos;
+    const reach = this.cam.reach(px, py);
+    const farCar = Math.max(300, reach + 120), farParked = Math.max(240, reach + 90), farPed = Math.max(175, reach + 60);
     for (let i = this.vehicles.length - 1; i >= 0; i--) {
       const v = this.vehicles[i];
       if (v.persistent || v.driver === this.player || this.police.units.has(v)) continue;
       const d = Math.hypot(v.x - px, v.y - py);
-      if (d > (v.tag === 'parked' ? 240 : 300) || (v.wreck && d > 160 && !this.cam.visible(v.x, v.y, 20))) this.removeVehicle(v);
+      if (d > (v.tag === 'parked' ? farParked : farCar) || (v.wreck && d > 160 && !this.cam.visible(v.x, v.y, 20))) this.removeVehicle(v);
     }
     for (let i = this.peds.length - 1; i >= 0; i--) {
       const p = this.peds[i];
       if (p === this.player || p.persistent || p.vehicle) continue;
       const d = Math.hypot(p.x - px, p.y - py);
-      if (d > 175 || (p.dead && p.deadT > 50 && !this.cam.visible(p.x, p.y, 5))) this.peds.splice(i, 1);
+      if (d > farPed || (p.dead && p.deadT > 50 && !this.cam.visible(p.x, p.y, 5))) this.peds.splice(i, 1);
     }
   }
 

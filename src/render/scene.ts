@@ -5,6 +5,7 @@ import type { Camera } from './camera';
 import { GroundRenderer } from './ground';
 import { BuildingRenderer } from './buildings';
 import { SpriteCache } from './sprites';
+import { clamp } from '../util';
 import { Ped, Vehicle } from '../game/entities';
 
 type Ctx = CanvasRenderingContext2D;
@@ -22,7 +23,8 @@ const PICKUP_STYLE: Record<Pickup['kind'], { bg: string; fg: string; glyph: stri
 };
 
 export class SceneRenderer {
-  ground: GroundRenderer;
+  /** Ground caches by detail level: full, 1/2 and 1/4 resolution (created on demand). */
+  private grounds: (GroundRenderer | null)[] = [null, null, null];
   buildings: BuildingRenderer;
   sprites = new SpriteCache();
   private groundRes: number;
@@ -31,7 +33,6 @@ export class SceneRenderer {
 
   constructor(private world: World, cam: Camera) {
     this.groundRes = SceneRenderer.resFor(cam);
-    this.ground = new GroundRenderer(world, this.groundRes);
     this.buildings = new BuildingRenderer(world);
   }
 
@@ -46,8 +47,34 @@ export class SceneRenderer {
     const r = SceneRenderer.resFor(cam);
     if (Math.abs(r - this.groundRes) >= 2) {
       this.groundRes = r;
-      this.ground = new GroundRenderer(this.world, r);
+      this.grounds = [null, null, null];
     }
+  }
+
+  // canvas memory per detail level; phones and tablets get less (iOS caps canvas memory)
+  private static readonly GROUND_BUDGET = [180e6, 70e6, 35e6].map((b) =>
+    b * (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 0.6 : 1));
+
+  private groundLevel(level: number): GroundRenderer {
+    let g = this.grounds[level];
+    if (!g) {
+      const res = Math.max(3, this.groundRes / (1 << level));
+      g = this.grounds[level] = new GroundRenderer(this.world, res, SceneRenderer.GROUND_BUDGET[level]);
+    }
+    return g;
+  }
+
+  /** Draw the ground at the coarsest level that still has enough pixels for the zoom. */
+  private drawGround(ctx: Ctx, cam: Camera) {
+    let level = 0;
+    while (level < 2 && this.groundRes / (1 << (level + 1)) >= cam.zoom * 0.8) level++;
+    const g = this.groundLevel(level);
+    const fallbacks: GroundRenderer[] = [];
+    for (const l of [level - 1, level + 1, level - 2, level + 2]) {
+      const f = l >= 0 && l <= 2 ? this.grounds[l] : null;
+      if (f) fallbacks.push(f);
+    }
+    g.draw(ctx, cam, level === 0 ? 3 : 5, fallbacks);
   }
 
   /** Off on the title screen: no mission rings, badges or arrows. */
@@ -59,7 +86,7 @@ export class SceneRenderer {
     const P = this.prof;
     const ema = (k: string, t: number) => { P[k] += (t - P[k]) * 0.1; };
     let t0 = performance.now(), t1: number;
-    this.ground.draw(ctx, cam, 3);
+    this.drawGround(ctx, cam);
     t1 = performance.now(); ema('ground', t1 - t0); t0 = t1;
     g.fx.drawGround(ctx, cam);
     if (this.showMarkers) this.drawMarkers(ctx, g);
@@ -81,6 +108,7 @@ export class SceneRenderer {
     t1 = performance.now(); ema('buildings', t1 - t0); t0 = t1;
     g.fx.draw(ctx, cam, true);
     this.buildings.drawLabels(ctx, cam);
+    if (this.showMarkers) this.drawPlayerMarker(ctx, g);
     if (this.showMarkers) this.drawTargets(ctx, g);
     t1 = performance.now(); ema('fx', t1 - t0);
   }
@@ -200,6 +228,39 @@ export class SceneRenderer {
   }
 
   /** Bouncing chevron over the mission target, or an arrow at the screen edge. */
+  /** Zoomed out, the player is a speck: a ring with a heading notch marks them. */
+  private drawPlayerMarker(ctx: Ctx, g: Game) {
+    const cam = g.cam, d = cam.dpr;
+    const pl = g.player, v = pl.vehicle;
+    if (pl.dead) return;
+    // in a car: fade in once the car is drawn shorter than ~30 px;
+    // on foot: once the player has zoomed out past ~1.3x
+    const a = v
+      ? clamp((30 - v.model.L * cam.zoom / d) / 12, 0, 1)
+      : clamp((cam.viewSpan / cam.baseSpan() - 1.3) / 0.5, 0, 1);
+    if (a <= 0) return;
+    const x = cam.sx(v ? v.x : pl.x), y = cam.sy(v ? v.y : pl.y);
+    const h = v ? v.h : pl.h;
+    const r = (v ? 15 : 11) * d;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = a;
+    ctx.lineWidth = 2.5 * d;
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.beginPath(); ctx.arc(x, y, r + 1.5 * d, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#ffd76a';
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    // heading notch
+    const cx = Math.cos(h), cy = Math.sin(h);
+    ctx.fillStyle = '#ffd76a';
+    ctx.beginPath();
+    ctx.moveTo(x + cx * (r + 7 * d), y + cy * (r + 7 * d));
+    ctx.lineTo(x + cx * (r - 1 * d) - cy * 5 * d, y + cy * (r - 1 * d) + cx * 5 * d);
+    ctx.lineTo(x + cx * (r - 1 * d) + cy * 5 * d, y + cy * (r - 1 * d) - cx * 5 * d);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
   private drawTargets(ctx: Ctx, g: Game) {
     const cam = g.cam;
     const tgt = g.missions.target;
