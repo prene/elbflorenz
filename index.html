@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#16171b">
+<title>Elbflorenz</title>
+<style>
+  :root { --ink: #f4ead2; --gold: #ffd76a; --muted: #c9bfa6; --bg: #16171b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; color: var(--ink);
+    font-family: "Barlow Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; outline: none; }
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; }
+  .hidden { display: none !important; }
+  #loading { background: radial-gradient(ellipse at 50% 40%, #2a2b31 0%, #16171b 70%); }
+  #title { background: linear-gradient(180deg, rgba(14,15,18,0.78) 0%, rgba(14,15,18,0.35) 45%, rgba(14,15,18,0.85) 100%); overflow-y: auto; justify-content: flex-start; padding-top: max(6vh, 24px); }
+  #pause { background: rgba(14,15,18,0.72); }
+  .logo { font-weight: 900; font-size: clamp(44px, 10vw, 112px); letter-spacing: 0.06em; line-height: 0.9; color: var(--gold);
+    text-shadow: 0 4px 0 #6b4a12, 0 10px 30px rgba(0,0,0,0.6); text-align: center; }
+  .tag { font-size: clamp(16px, 2.4vw, 24px); color: var(--ink); opacity: 0.9; letter-spacing: 0.08em; text-transform: uppercase; text-align: center; }
+  .loadbar { width: min(420px, 80vw); height: 8px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; }
+  #load-bar { height: 100%; width: 0; background: var(--gold); transition: width 0.15s; }
+  #load-text { color: var(--muted); font-size: 16px; }
+  button { font: inherit; font-weight: 800; font-size: 22px; letter-spacing: 0.06em; text-transform: uppercase; color: #1b1b1b; background: var(--gold);
+    border: none; border-radius: 6px; padding: 12px 34px; cursor: pointer; box-shadow: 0 4px 0 #8a6516; }
+  button:hover { filter: brightness(1.08); }
+  button:active { transform: translateY(2px); box-shadow: 0 2px 0 #8a6516; }
+  button.secondary { background: #3a3c44; color: var(--ink); box-shadow: 0 4px 0 #1f2025; font-size: 18px; padding: 10px 24px; }
+  .panel { background: rgba(20,21,26,0.82); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px 22px; max-width: 760px; width: 100%; }
+  .keys { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 26px; font-size: 16px; }
+  .keys div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dotted rgba(255,255,255,0.08); padding: 2px 0; }
+  .keys b { color: var(--gold); font-weight: 700; white-space: nowrap; }
+  .story { font-size: 17px; line-height: 1.4; color: var(--ink); text-align: center; max-width: 720px; }
+  .small { font-size: 13px; color: var(--muted); text-align: center; max-width: 760px; line-height: 1.4; }
+  .small a { color: var(--muted); }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; }
+  input[type=range] { accent-color: var(--gold); width: 180px; }
+  @media (max-width: 640px) { .keys { grid-template-columns: 1fr; } }
+  /* touch controls */
+  #touch { position: fixed; inset: 0; pointer-events: none; }
+  #touch .stick { position: absolute; width: 132px; height: 132px; margin: -66px 0 0 -66px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.35);
+    background: rgba(255,255,255,0.06); display: none; }
+  #touch .knob { position: absolute; left: 36px; top: 36px; width: 56px; height: 56px; border-radius: 50%; background: rgba(255,215,106,0.55); }
+  #touch .tbtn { position: absolute; pointer-events: auto; font-size: 14px; padding: 0; width: 76px; height: 76px; border-radius: 50%; letter-spacing: 0.02em;
+    background: rgba(30,31,36,0.6); color: var(--ink); box-shadow: none; border: 2px solid rgba(255,255,255,0.3); text-transform: none; }
+  #touch .tbtn.on { background: rgba(255,215,106,0.6); color: #1b1b1b; }
+  #touch .b-fire { right: 24px; bottom: 30px; width: 96px; height: 96px; }
+  #touch .b-enter { right: 134px; bottom: 26px; }
+  #touch .b-weapon { right: 30px; bottom: 140px; }
+  #touch .b-horn { right: 124px; bottom: 116px; width: 60px; height: 60px; font-size: 12px; }
+  #touch .b-map { right: 24px; top: 108px; width: 56px; height: 56px; font-size: 12px; }
+  #touch .b-pause { left: 50%; top: 10px; width: 44px; height: 44px; margin-left: -22px; font-size: 14px; }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0"></canvas>
+<div id="touch"></div>
+
+<div id="loading" class="screen">
+  <div class="logo">ELBFLORENZ</div>
+  <div class="tag">Dresden · von oben</div>
+  <div class="loadbar"><div id="load-bar"></div></div>
+  <div id="load-text">Lade Stadtplan …</div>
+</div>
+
+<div id="title" class="screen hidden">
+  <div class="logo">ELBFLORENZ</div>
+  <div class="tag">Dresden · von oben</div>
+  <div class="story">Du kommst mit dem Zug am Hauptbahnhof an, mit 250 € in der Tasche. Drei Leute in der Stadt haben Arbeit für dich:
+    <b style="color:#e8b04a">der Kurfürst</b> in der Altstadt, <b style="color:#e8708f">Mandy</b> in der Neustadt und
+    <b style="color:#6fc2a8">Onkel Lutz</b> in Johannstadt.</div>
+  <button id="btn-start">Spiel starten</button>
+  <div class="panel">
+    <div class="keys">
+      <div><span>Laufen / Fahren</span><b>WASD · Pfeiltasten</b></div>
+      <div><span>Einsteigen / Aussteigen</span><b>F · Enter</b></div>
+      <div><span>Schießen</span><b>Leertaste · Strg · Maus</b></div>
+      <div><span>Handbremse (im Auto)</span><b>Leertaste</b></div>
+      <div><span>Waffe wechseln</span><b>Q / E · Mausrad</b></div>
+      <div><span>Hupe (Sirene im Streifenwagen)</span><b>H</b></div>
+      <div><span>Radiosender wechseln</span><b>R</b></div>
+      <div><span>Stadtplan</span><b>M · Tab</b></div>
+      <div><span>Gehen statt rennen</span><b>Umschalt</b></div>
+      <div><span>Pause</span><b>Esc · P</b></div>
+    </div>
+  </div>
+  <div class="small">Gamepad und Touch werden unterstützt. Lila „L“-Marker sind Lackierereien: Neulackierung für 500 € löscht die Fahndung.<br>
+    Ein eigenständiges Spiel mit echter Stadtgeografie. Kartendaten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>, verfügbar unter der ODbL.
+    Alle Figuren, Fahrzeuge und Firmen sind frei erfunden.</div>
+</div>
+
+<div id="pause" class="screen hidden">
+  <div class="logo" style="font-size:64px">PAUSE</div>
+  <button id="btn-resume">Weiter</button>
+  <div class="row">
+    <button id="btn-mute" class="secondary">Ton: an</button>
+    <label class="row" style="font-size:18px">Musik <input id="music-vol" type="range" min="0" max="1" step="0.05"></label>
+  </div>
+  <div class="small">Esc oder P: weiter · M: Stadtplan · Kartendaten © OpenStreetMap-Mitwirkende (ODbL)</div>
+</div>
+
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

@@ -315,6 +315,11 @@ function buildingRecord(e, poly, isPart) {
     r: roof,
   };
   if (minH > 0.2) rec.mh = Math.round(minH * 10);
+  // facade class: 0 residential, 1 office/commercial glass, 2 industrial/small (no windows), 3 historic
+  const historic = /church|cathedral|chapel|palace|castle|museum|theatre|synagogue|mosque/.test(type + ' ' + (t.amenity || '')) || !!t.historic;
+  const k = historic ? 3 : /office|commercial|retail|hotel|university|college|hospital|government|train_station|public|civic|school/.test(type) ? 1
+    : /industrial|warehouse|service|garage|shed|hut|carport|container|tech_cab|power|greenhouse|allotment|kiosk|roof|transformer|toilets/.test(type) ? 2 : 0;
+  if (k) rec.k = k;
   if (type === 'roof' || type === 'carport' || t.covered === 'yes') rec.c = 1; // canopy: no walls, no collision
   if (t.name && !isPart) rec.n = t.name;
   return rec;
